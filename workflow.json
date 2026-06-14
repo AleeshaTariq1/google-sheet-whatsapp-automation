@@ -1,0 +1,68 @@
+{
+  "name": "Google Sheet → WhatsApp Automation",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": { "interval": [{ "field": "minutes", "minutesInterval": 10 }] }
+      },
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "operation": "readAllRows",
+        "documentId": { "__rl": true, "value": "YOUR_GOOGLE_SHEET_ID", "mode": "id" },
+        "sheetName": { "__rl": true, "value": "Notifications", "mode": "name" }
+      },
+      "name": "Read Google Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [{
+            "value1": "={{ $json[\"Status\"] }}",
+            "operation": "equals",
+            "value2": "Pending"
+          }]
+        }
+      },
+      "name": "Filter: Pending Only",
+      "type": "n8n-nodes-base.if",
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "phoneNumberId": "YOUR_WHATSAPP_PHONE_NUMBER_ID",
+        "recipientPhoneNumber": "={{ $json[\"Phone\"] }}",
+        "textBody": "Hello {{ $json[\"Name\"] }}! 👋\n\n{{ $json[\"Message\"] }}\n\n— Sent via automated system"
+      },
+      "name": "Send WhatsApp Message",
+      "type": "n8n-nodes-base.whatsApp",
+      "position": [900, 240]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": { "__rl": true, "value": "YOUR_GOOGLE_SHEET_ID", "mode": "id" },
+        "sheetName": { "__rl": true, "value": "Notifications", "mode": "name" },
+        "columnToMatchOn": "Phone",
+        "valueToMatchOn": "={{ $json[\"Phone\"] }}",
+        "fieldsUi": {
+          "values": [{ "column": "Status", "fieldValue": "Sent" }]
+        }
+      },
+      "name": "Mark as Sent",
+      "type": "n8n-nodes-base.googleSheets",
+      "position": [1120, 240]
+    }
+  ],
+  "connections": {
+    "Schedule Trigger":   { "main": [[{ "node": "Read Google Sheet",    "type": "main", "index": 0 }]] },
+    "Read Google Sheet":  { "main": [[{ "node": "Filter: Pending Only", "type": "main", "index": 0 }]] },
+    "Filter: Pending Only":{ "main": [[{ "node": "Send WhatsApp Message","type": "main", "index": 0 }]] },
+    "Send WhatsApp Message":{ "main": [[{ "node": "Mark as Sent",       "type": "main", "index": 0 }]] }
+  }
+}
